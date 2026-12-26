@@ -160,6 +160,19 @@ export type SourceDimensions = {
   width: number; // Width in pixels, before scaling
 };
 
+// The frame counts are cumulative, so take the difference between two calls to
+// get the stats for a period of time. The encoded and skipped counts reset to
+// zero when the output starts, the rendered and lagged counts do not.
+export type PerformanceStats = {
+  activeFps: number; // Frames rendered per second, averaged over the last second.
+  targetFps: number; // The FPS the video context is configured with.
+  averageFrameTimeMs: number; // Average time to render a frame, averaged over the last second.
+  renderedFrames: number; // Total frames, including lagged frames.
+  laggedFrames: number; // Frames missed due to rendering lag, i.e. GPU overload.
+  encodedFrames: number; // Total frames sent to the encoder, including skipped frames.
+  skippedFrames: number; // Frames skipped due to encoding lag, i.e. encoder overload.
+};
+
 export type FileExtension = 'mp4' | 'mkv';
 
 interface Noobs {
@@ -181,6 +194,7 @@ interface Noobs {
 
   GetReplayBufferLengthSec(): number;
   GetReplayBufferSizeMb(): number;
+  GetPerformanceStats(): PerformanceStats;
 
   // Use fragmented MP4.
   SetFragmentation(fragmented: boolean): void; 

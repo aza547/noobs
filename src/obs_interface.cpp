@@ -96,9 +96,9 @@ void ObsInterface::setVideoContext(int fps, int width, int height) {
   blog(LOG_INFO, "Width: %d", width);
   blog(LOG_INFO, "Height: %d", height);
 
-  if (fps <= 10) {
+  if (fps < 10) {
     blog(LOG_WARNING, "Invalid FPS provided for reset, using default 10");
-    fps = 60;
+    fps = 10;
   }
 
   if (width <= 32 || height <= 32) {
@@ -1561,6 +1561,26 @@ void ObsInterface::setSourceAudioTracks(std::string name, uint32_t tracks)
   }
 
   obs_source_set_audio_mixers(it->second, tracks);
+}
+
+PerformanceStats ObsInterface::getPerformanceStats()
+{
+  PerformanceStats stats = {};
+
+  stats.activeFps = obs_get_active_fps();
+  stats.averageFrameTimeMs = (double)obs_get_average_frame_time_ns() / 1000000.0;
+  stats.renderedFrames = obs_get_total_frames();
+  stats.laggedFrames = obs_get_lagged_frames();
+
+  video_t *video = obs_get_video();
+
+  if (video) {
+    stats.targetFps = video_output_get_frame_rate(video);
+    stats.encodedFrames = video_output_get_total_frames(video);
+    stats.skippedFrames = video_output_get_skipped_frames(video);
+  }
+
+  return stats;
 }
 
 int ObsInterface::getReplayBufferLengthSec()

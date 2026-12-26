@@ -32,6 +32,16 @@ struct PreviewInfo {
   uint32_t displayWidth, displayHeight;
 };
 
+struct PerformanceStats {
+  double activeFps; // Averaged over the last second.
+  double targetFps;
+  double averageFrameTimeMs; // Averaged over the last second.
+  uint32_t renderedFrames;
+  uint32_t laggedFrames; // Missed due to rendering lag.
+  uint32_t encodedFrames;
+  uint32_t skippedFrames; // Skipped due to encoding lag.
+};
+
 struct SourceSize {
   uint32_t width;
   uint32_t height;
@@ -55,6 +65,7 @@ class ObsInterface {
     void setBuffering(bool buffer, int secs, int maxSizeMb); // Enable or disable buffering.
     int getReplayBufferLengthSec(); // Get the length of the replay buffer.
     int getReplayBufferSizeMb(); // Get the size of the replay buffer.
+    PerformanceStats getPerformanceStats(); // Get the libobs rendering and encoding stats.
     void setFragmentation(bool fragmented); // Enable or disable fragmented MP4.
     void setRecordingCfg(const std::string& recordingPath, const std::string& fileExtension); // Set the recording path.
     void setVideoContext(int fps, int width, int height); // Reset video settings.
