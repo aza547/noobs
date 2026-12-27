@@ -2,6 +2,7 @@ build/
 node_modules/
 recordings/
 dist/
+out/
 logs/
 noobs-*.tgz
 src/.cache
