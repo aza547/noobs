@@ -1,4 +1,15 @@
 # Builds the binaries in bin/native/linux and bin/obs-plugins/linux, see README.md.
+FROM scratch AS sources
+ADD https://github.com/sepdotgg/obs-studio.git#401fa8bf0f4707a05aa4f1b04353c3d42895a222 /obs-studio
+ADD https://github.com/sepdotgg/FFmpeg.git#ec742e7e12bf657b08a73be2593eff975ca0833f /FFmpeg
+ADD https://github.com/sepdotgg/x264.git#e32105208c43cfe447748eabe87c2810c83228c8 /x264
+ADD https://github.com/Mbed-TLS/mbedtls.git#v3.6.8 /mbedtls
+ADD https://github.com/Mbed-TLS/mbedtls-framework.git#ced31491c5ec907a6be533512f19dc1779230ac1 /mbedtls/framework
+ADD https://github.com/videolan/dav1d.git#1.5.5 /dav1d
+ADD https://github.com/FFmpeg/nv-codec-headers.git#n13.0.19.0 /nv-codec-headers
+ADD https://github.com/dimtpap/obs-pipewire-audio-capture.git#1.2.1 /obs-pipewire-audio-capture
+
+
 FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 AS base
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential ca-certificates cmake curl git meson nasm ninja-build patchelf pkg-config python3 \
@@ -12,34 +23,33 @@ WORKDIR /src
 
 
 FROM base AS deps
-RUN git clone --depth 1 --branch wow-recorder-linux https://github.com/sepdotgg/x264.git \
-    && cd x264 \
+COPY --from=sources /x264 x264
+RUN cd x264 \
     && ./configure --prefix=/usr/local --enable-shared --enable-pic --disable-cli \
     && make -j$(nproc) install
 
-RUN git clone --depth 1 --branch v3.6.8 --recurse-submodules --shallow-submodules https://github.com/Mbed-TLS/mbedtls.git \
-    && cd mbedtls \
+COPY --from=sources /mbedtls mbedtls
+RUN cd mbedtls \
     && python3 scripts/config.py set MBEDTLS_THREADING_C \
     && python3 scripts/config.py set MBEDTLS_THREADING_PTHREAD \
     && cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
         -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF \
     && cmake --build build -j$(nproc) && cmake --install build
 
-RUN git clone --depth 1 --branch 1.5.5 https://github.com/videolan/dav1d.git \
-    && cd dav1d \
+COPY --from=sources /dav1d dav1d
+RUN cd dav1d \
     && meson setup build --prefix=/usr/local --libdir=lib --buildtype=release --default-library=static \
         -Denable_tools=false -Denable_tests=false \
     && ninja -C build install
 
-RUN git clone --depth 1 --branch n13.0.19.0 https://github.com/FFmpeg/nv-codec-headers.git \
-    && make -C nv-codec-headers install
+COPY --from=sources /nv-codec-headers nv-codec-headers
+RUN make -C nv-codec-headers install
 
 
 FROM deps AS ffmpeg
-# OBS checks the FFmpeg version, which a shallow clone sets to a commit hash without VERSION.
+COPY --from=sources /FFmpeg FFmpeg
 # HAVE_ISATTY is disabled to avoid seccomp sandbox crashes in Electron.
-RUN git clone --depth 1 --branch wow-recorder-linux-n9 https://github.com/sepdotgg/FFmpeg.git \
-    && cd FFmpeg && cp RELEASE VERSION \
+RUN cd FFmpeg \
     && ./configure --prefix=/usr/local --enable-gpl --enable-version3 \
         --enable-libx264 --enable-libopus --enable-libdav1d --enable-mbedtls \
         --enable-vaapi --enable-nvenc --enable-shared --disable-static \
@@ -50,9 +60,9 @@ RUN git clone --depth 1 --branch wow-recorder-linux-n9 https://github.com/sepdot
 
 
 FROM ffmpeg AS obs
+COPY --from=sources /obs-studio obs-studio
 # OBS checks that the browser and websocket submodules exist, even when they're not built.
-RUN git clone --depth 1 --branch wcr-linux-wip https://github.com/sepdotgg/obs-studio.git \
-    && cd obs-studio \
+RUN cd obs-studio \
     && mkdir -p plugins/obs-browser plugins/obs-websocket \
     && touch plugins/obs-browser/CMakeLists.txt plugins/obs-websocket/CMakeLists.txt \
     && LDFLAGS=-static-libstdc++ cmake -B build -G Ninja -Wno-dev \
@@ -63,26 +73,61 @@ RUN git clone --depth 1 --branch wcr-linux-wip https://github.com/sepdotgg/obs-s
         -DENABLE_V4L2=OFF -DENABLE_VLC=OFF -DENABLE_VST=OFF -DENABLE_WEBRTC=OFF \
     && cmake --build build && DESTDIR=/obs cmake --install build --strip
 
-RUN git clone --depth 1 --branch 1.2.1 https://github.com/dimtpap/obs-pipewire-audio-capture.git \
-    && cd obs-pipewire-audio-capture \
+COPY --from=sources /obs-pipewire-audio-capture obs-pipewire-audio-capture
+RUN cd obs-pipewire-audio-capture \
     && cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/obs/usr -DCMAKE_SKIP_RPATH=ON \
     && cmake --build build -j$(nproc)
 
 
 FROM obs AS bundle
-WORKDIR /out/bin/native/linux
-# noobs loads libobs-opengl.so by name, and npm pack drops symlinks.
-RUN cp -P /obs/usr/lib/libobs*.so* /usr/local/lib/libx264.so* . \
-    && mv libobs-opengl.so.30 libobs-opengl.so \
-    && cp /obs/usr/bin/obs-ffmpeg-mux /obs/usr/bin/obs-nvenc-test /usr/local/bin/ffmpeg /usr/local/bin/ffprobe . \
-    && for lib in avcodec.so.63 avdevice.so.63 avfilter.so.12 avformat.so.63 avutil.so.61 swresample.so.7 swscale.so.10; do \
-        cp -L /usr/local/lib/lib$lib . || exit 1; done \
-    && cp -L /usr/lib/x86_64-linux-gnu/libbz2.so.1.0 /usr/lib/x86_64-linux-gnu/libspeexdsp.so.1 .
+RUN mkdir -p /out/bin/native/linux /out/bin/obs-plugins/linux
 
-WORKDIR /out/bin/obs-plugins/linux
-RUN for plugin in image-source linux-pipewire linux-pulseaudio obs-ffmpeg obs-filters obs-nvenc obs-qsv11 obs-x264; do \
-        cp /obs/usr/lib/obs-plugins/$plugin.so . || exit 1; done \
-    && cp /src/obs-pipewire-audio-capture/build/linux-pipewire-audio.so .
+WORKDIR /usr/lib/x86_64-linux-gnu
+RUN cp -L \
+    libbz2.so.1.0 \
+    libspeexdsp.so.1 \
+    /out/bin/native/linux/
+
+WORKDIR /usr/local
+RUN cp -L \
+    bin/ffmpeg \
+    bin/ffprobe \
+    lib/libavcodec.so.63 \
+    lib/libavdevice.so.63 \
+    lib/libavfilter.so.12 \
+    lib/libavformat.so.63 \
+    lib/libavutil.so.61 \
+    lib/libswresample.so.7 \
+    lib/libswscale.so.10 \
+    lib/libx264.so.165 \
+    /out/bin/native/linux/
+
+WORKDIR /obs/usr
+RUN cp -P \
+    bin/obs-ffmpeg-mux \
+    bin/obs-nvenc-test \
+    lib/libobs.so \
+    lib/libobs.so.0 \
+    lib/libobs.so.30 \
+    lib/libobs-frontend-api.so \
+    lib/libobs-frontend-api.so.0 \
+    lib/libobs-frontend-api.so.30 \
+    /out/bin/native/linux/
+# noobs loads libobs-opengl.so by name, and npm pack drops symlinks.
+RUN cp -L lib/libobs-opengl.so /out/bin/native/linux/
+
+WORKDIR /obs/usr/lib/obs-plugins
+RUN cp \
+    image-source.so \
+    linux-pipewire.so \
+    linux-pulseaudio.so \
+    obs-ffmpeg.so \
+    obs-filters.so \
+    obs-nvenc.so \
+    obs-qsv11.so \
+    obs-x264.so \
+    /src/obs-pipewire-audio-capture/build/linux-pipewire-audio.so \
+    /out/bin/obs-plugins/linux/
 
 COPY scripts/isolate_sonames.py /tmp/
 RUN python3 /tmp/isolate_sonames.py /out
