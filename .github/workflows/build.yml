@@ -23,9 +23,10 @@ jobs:
           path: dist/
 
   build-linux:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - run: docker build -f linux/Dockerfile --output . .
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -54,11 +55,12 @@ jobs:
           name: dist-linux
           path: dist-linux
 
-      # Merge: start with windows dist, add linux binary
+      # Merge: start with windows dist, add linux dist
       - run: |
           mkdir -p dist
           cp -r dist-windows/* dist/
-          cp dist-linux/noobs-linux-x64.node dist/
+          cp -r dist-linux/* dist/
+          chmod +x dist/bin/linux/{ffmpeg,ffprobe,obs-ffmpeg-mux,obs-nvenc-test}
 
       # Create the publish-ready tarball
       - run: npm pack

@@ -71,6 +71,7 @@ RUN cd obs-studio \
         -DENABLE_FRONTEND=OFF -DENABLE_SCRIPTING=OFF -DENABLE_AJA=OFF -DENABLE_ALSA=OFF \
         -DENABLE_DECKLINK=OFF -DENABLE_FREETYPE=OFF -DENABLE_NEW_MPEGTS_OUTPUT=OFF \
         -DENABLE_V4L2=OFF -DENABLE_VLC=OFF -DENABLE_VST=OFF -DENABLE_WEBRTC=OFF \
+        -DENABLE_WEBSOCKET=OFF \
     && cmake --build build && DESTDIR=/obs cmake --install build --strip
 
 COPY --from=sources /obs-pipewire-audio-capture obs-pipewire-audio-capture
