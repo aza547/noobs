@@ -1,6 +1,6 @@
 # Builds the binaries in bin/native/linux and bin/obs-plugins/linux, see README.md.
 FROM scratch AS sources
-ADD https://github.com/sepdotgg/obs-studio.git#401fa8bf0f4707a05aa4f1b04353c3d42895a222 /obs-studio
+ADD https://github.com/sepdotgg/obs-studio.git#a47f811e01c6b72a11fcf24e2833c40b28a6df27 /obs-studio
 ADD https://github.com/sepdotgg/FFmpeg.git#ec742e7e12bf657b08a73be2593eff975ca0833f /FFmpeg
 ADD https://github.com/sepdotgg/x264.git#e32105208c43cfe447748eabe87c2810c83228c8 /x264
 ADD https://github.com/Mbed-TLS/mbedtls.git#v3.6.8 /mbedtls
