@@ -1,12 +1,24 @@
 # Builds the binaries in bin/native/linux and bin/obs-plugins/linux, see README.md.
-FROM scratch AS sources
-ADD https://github.com/sepdotgg/obs-studio.git#a47f811e01c6b72a11fcf24e2833c40b28a6df27 /obs-studio
-ADD https://github.com/sepdotgg/FFmpeg.git#ec742e7e12bf657b08a73be2593eff975ca0833f /FFmpeg
+FROM scratch AS x264-src
 ADD https://github.com/sepdotgg/x264.git#e32105208c43cfe447748eabe87c2810c83228c8 /x264
+
+FROM scratch AS mbedtls-src
 ADD https://github.com/Mbed-TLS/mbedtls.git#v3.6.8 /mbedtls
 ADD https://github.com/Mbed-TLS/mbedtls-framework.git#ced31491c5ec907a6be533512f19dc1779230ac1 /mbedtls/framework
+
+FROM scratch AS dav1d-src
 ADD https://github.com/videolan/dav1d.git#1.5.5 /dav1d
+
+FROM scratch AS nv-codec-headers-src
 ADD https://github.com/FFmpeg/nv-codec-headers.git#n13.0.19.0 /nv-codec-headers
+
+FROM scratch AS ffmpeg-src
+ADD https://github.com/sepdotgg/FFmpeg.git#ec742e7e12bf657b08a73be2593eff975ca0833f /FFmpeg
+
+FROM scratch AS obs-src
+ADD https://github.com/sepdotgg/obs-studio.git#a47f811e01c6b72a11fcf24e2833c40b28a6df27 /obs-studio
+
+FROM scratch AS obs-pipewire-audio-capture-src
 ADD https://github.com/dimtpap/obs-pipewire-audio-capture.git#1.2.1 /obs-pipewire-audio-capture
 
 
@@ -22,13 +34,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /src
 
 
-FROM base AS deps
-COPY --from=sources /x264 x264
+FROM base AS x264
+COPY --from=x264-src /x264 x264
 RUN cd x264 \
     && ./configure --prefix=/usr/local --enable-shared --enable-pic --disable-cli \
     && make -j$(nproc) install
 
-COPY --from=sources /mbedtls mbedtls
+
+FROM base AS mbedtls
+COPY --from=mbedtls-src /mbedtls mbedtls
 RUN cd mbedtls \
     && python3 scripts/config.py set MBEDTLS_THREADING_C \
     && python3 scripts/config.py set MBEDTLS_THREADING_PTHREAD \
@@ -36,18 +50,23 @@ RUN cd mbedtls \
         -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF \
     && cmake --build build -j$(nproc) && cmake --install build
 
-COPY --from=sources /dav1d dav1d
+
+FROM base AS dav1d
+COPY --from=dav1d-src /dav1d dav1d
 RUN cd dav1d \
     && meson setup build --prefix=/usr/local --libdir=lib --buildtype=release --default-library=static \
         -Denable_tools=false -Denable_tests=false \
     && ninja -C build install
 
-COPY --from=sources /nv-codec-headers nv-codec-headers
+
+FROM base AS ffmpeg
+COPY --from=x264 /usr/local /usr/local
+COPY --from=mbedtls /usr/local /usr/local
+COPY --from=dav1d /usr/local /usr/local
+COPY --from=nv-codec-headers-src /nv-codec-headers nv-codec-headers
 RUN make -C nv-codec-headers install
 
-
-FROM deps AS ffmpeg
-COPY --from=sources /FFmpeg FFmpeg
+COPY --from=ffmpeg-src /FFmpeg FFmpeg
 # HAVE_ISATTY is disabled to avoid seccomp sandbox crashes in Electron.
 RUN cd FFmpeg \
     && ./configure --prefix=/usr/local --enable-gpl --enable-version3 \
@@ -60,7 +79,7 @@ RUN cd FFmpeg \
 
 
 FROM ffmpeg AS obs
-COPY --from=sources /obs-studio obs-studio
+COPY --from=obs-src /obs-studio obs-studio
 # OBS checks that the browser and websocket submodules exist, even when they're not built.
 RUN cd obs-studio \
     && mkdir -p plugins/obs-browser plugins/obs-websocket \
@@ -74,7 +93,7 @@ RUN cd obs-studio \
         -DENABLE_WEBSOCKET=OFF \
     && cmake --build build && DESTDIR=/obs cmake --install build --strip
 
-COPY --from=sources /obs-pipewire-audio-capture obs-pipewire-audio-capture
+COPY --from=obs-pipewire-audio-capture-src /obs-pipewire-audio-capture obs-pipewire-audio-capture
 RUN cd obs-pipewire-audio-capture \
     && cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/obs/usr -DCMAKE_SKIP_RPATH=ON \
     && cmake --build build -j$(nproc)
