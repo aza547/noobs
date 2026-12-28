@@ -16,7 +16,7 @@ FROM scratch AS ffmpeg-src
 ADD https://github.com/sepdotgg/FFmpeg.git#ec742e7e12bf657b08a73be2593eff975ca0833f /FFmpeg
 
 FROM scratch AS obs-src
-ADD https://github.com/sepdotgg/obs-studio.git#a47f811e01c6b72a11fcf24e2833c40b28a6df27 /obs-studio
+ADD https://github.com/sepdotgg/obs-studio.git#1ffac713f68b7772067ad216d0d799f6066f59ac /obs-studio
 
 FROM scratch AS obs-pipewire-audio-capture-src
 ADD https://github.com/dimtpap/obs-pipewire-audio-capture.git#1.2.1 /obs-pipewire-audio-capture
