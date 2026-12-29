@@ -68,6 +68,7 @@ jobs:
           cp -r dist-windows/* dist/
           cp -r dist-linux/* dist/
           chmod +x dist/bin/linux/{ffmpeg,ffprobe,obs-ffmpeg-mux,obs-nvenc-test}
+          install -D dist/bin/linux/libobs.so.30 bin/native/linux/libobs.so.30
 
       # Create the publish-ready tarball
       - run: npm pack

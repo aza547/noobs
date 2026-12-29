@@ -96,7 +96,7 @@ npm run build     # compile it
 
 ### Linux
 
-Requires X11 development headers:
+Requires Podman (or Docker) and X11 development headers:
 
 ```bash
 # Arch/CachyOS
@@ -105,15 +105,12 @@ sudo pacman -S libx11 libxext
 # Fedora/Bazzite
 sudo dnf install libX11-devel libXext-devel
 
-npm install       # install deps
-npm run build     # compile it
+podman build -f linux/Dockerfile --output . .   # build OBS and FFmpeg into bin/
+npm install                                     # install deps
+npm run build                                   # compile it
 ```
 
-The pre-built OBS libraries are included in `bin/native/linux/` and `bin/obs-plugins/linux/`. To rebuild them into `out/`:
-
-```bash
-podman build -f linux/Dockerfile --output out .
-```
+The OBS and FFmpeg binaries aren't committed. The first build is slow, but later ones are cached.
 
 ### Publishing
 
