@@ -192,6 +192,27 @@ Napi::Value ObsGetReplayBufferSizeMb(const Napi::CallbackInfo& info) {
   return Napi::Number::New(info.Env(), size);
 }
 
+Napi::Value ObsGetPerformanceStats(const Napi::CallbackInfo& info) {
+  if (!obs) {
+    blog(LOG_ERROR, "ObsGetPerformanceStats called but obs is not initialized");
+    Napi::Error::New(info.Env(), "Obs not initialized").ThrowAsJavaScriptException();
+    return info.Env().Undefined();
+  }
+
+  PerformanceStats stats = obs->getPerformanceStats();
+
+  Napi::Object result = Napi::Object::New(info.Env());
+  result.Set("activeFps", Napi::Number::New(info.Env(), stats.activeFps));
+  result.Set("targetFps", Napi::Number::New(info.Env(), stats.targetFps));
+  result.Set("averageFrameTimeMs", Napi::Number::New(info.Env(), stats.averageFrameTimeMs));
+  result.Set("renderedFrames", Napi::Number::New(info.Env(), stats.renderedFrames));
+  result.Set("laggedFrames", Napi::Number::New(info.Env(), stats.laggedFrames));
+  result.Set("encodedFrames", Napi::Number::New(info.Env(), stats.encodedFrames));
+  result.Set("skippedFrames", Napi::Number::New(info.Env(), stats.skippedFrames));
+
+  return result;
+}
+
 Napi::Value ObsSetFragmentation(const Napi::CallbackInfo& info) {
   blog(LOG_INFO, "ObsSetFragmentation called");
 
@@ -830,6 +851,7 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
   exports.Set("SetBuffering", Napi::Function::New(env, ObsSetBuffering));
   exports.Set("GetReplayBufferLengthSec", Napi::Function::New(env, ObsGetReplayBufferLengthSec));
   exports.Set("GetReplayBufferSizeMb", Napi::Function::New(env, ObsGetReplayBufferSizeMb));
+  exports.Set("GetPerformanceStats", Napi::Function::New(env, ObsGetPerformanceStats));
   exports.Set("SetFragmentation", Napi::Function::New(env, ObsSetFragmentation));
   exports.Set("StartBuffer", Napi::Function::New(env, ObsStartBuffer));
   exports.Set("StartRecording", Napi::Function::New(env, ObsStartRecording));
