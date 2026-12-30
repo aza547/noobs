@@ -4,6 +4,7 @@
 #include "obs_interface.h"
 #include <vector>
 #include <string>
+#include <chrono>
 #include <graphics/matrix4.h>
 #include <graphics/vec4.h>
 #include <util/platform.h>
@@ -25,6 +26,10 @@ void call_jscb(Napi::Env env, Napi::Function cb, SignalData* sd) {
 
   if (sd->path.has_value()) {
     obj.Set("path", Napi::String::New(env, sd->path.value()));
+  }
+
+  if (sd->videoStartMs.has_value()) {
+    obj.Set("videoStartMs", Napi::Number::New(env, (double)sd->videoStartMs.value()));
   }
 
   cb.Call({ obj });
@@ -284,6 +289,17 @@ void ObsInterface::create_output() {
   obs_output_update(output, settings);
   obs_data_release(settings);
   connect_signal_handlers(output);
+  obs_output_add_packet_callback(output, packet_handler, this);
+}
+
+// OBS calls this for every audio and video packet, but we only need
+// the video keyframes to work out what the clock was at dts 0.
+void ObsInterface::packet_handler(obs_output_t *, struct encoder_packet *pkt,
+                                  struct encoder_packet_time *pkt_time, void *param) {
+  if (pkt->type == OBS_ENCODER_VIDEO && pkt->keyframe && pkt_time) {
+    ObsInterface *self = static_cast<ObsInterface *>(param);
+    self->dts_origin_ns = (int64_t)pkt_time->cts - pkt->dts_usec * 1000;
+  }
 }
 
 void ObsInterface::setRecordingCfg(
@@ -625,6 +641,7 @@ void ObsInterface::output_signal_handler(void *data, calldata_t *cd) {
       std::nullopt, // No value, that's only used for volmeters.
       std::nullopt, // Never expect errors here.
       std::string(path),
+      self->get_video_start(),
     };
   } else {
     long long code = calldata_int(cd, "code");
@@ -1130,6 +1147,21 @@ void ObsInterface::startBuffering() {
   blog(LOG_INFO, "ObsInterface::startBuffering exited");
 }
 
+std::optional<long long> ObsInterface::get_video_start() {
+  if (selected_keyframe_usec == NO_KEYFRAME) {
+    blog(LOG_WARNING, "The muxer didn't say which keyframe the recording starts on");
+    return std::nullopt;
+  }
+
+  // The muxer prints the dts as 32 bits which overflows once the buffer has
+  // run for 36 minutes, so only the low 32 bits of the difference are valid.
+  const int64_t now_usec = ((int64_t)os_gettime_ns() - dts_origin_ns) / 1000;
+  const uint32_t age_usec = (uint32_t)(now_usec - selected_keyframe_usec);
+
+  const auto start = std::chrono::system_clock::now() - std::chrono::microseconds(age_usec);
+  return std::chrono::duration_cast<std::chrono::milliseconds>(start.time_since_epoch()).count();
+}
+
 void ObsInterface::startRecording(int offset) {
   blog(LOG_INFO, "ObsInterface::startRecording enter");
 
@@ -1146,6 +1178,7 @@ void ObsInterface::startRecording(int offset) {
       throw std::runtime_error("Buffer is not active");
     }
 
+    selected_keyframe_usec = NO_KEYFRAME;
     blog(LOG_INFO, "calling save proc handler");
     calldata cd;
     calldata_init(&cd);

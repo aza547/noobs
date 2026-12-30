@@ -8,6 +8,8 @@
 #include "utils.h"
 #include <windows.h>
 
+std::atomic<int64_t> selected_keyframe_usec{NO_KEYFRAME};
+
 void log_handler(int lvl, const char *msg, va_list args, void *p) {
   static std::mutex logMutex;
   static std::stringstream logFileName;
@@ -54,6 +56,14 @@ void log_handler(int lvl, const char *msg, va_list args, void *p) {
   // Format message
   char buffer[4096];
   vsnprintf(buffer, sizeof(buffer), msg, args);
+
+  // e.g. "Selected keyframe at packet 20136: DTS=84933333 (0.5 seconds from end)"
+  const char *selected = strstr(buffer, "Selected keyframe at packet ");
+  long long dts_usec;
+
+  if (selected && sscanf(selected, "Selected keyframe at packet %*d: DTS=%lld", &dts_usec) == 1) {
+    selected_keyframe_usec = dts_usec;
+  }
 
   // Prepend timestamp and flush per line
   std::istringstream iss(buffer);
