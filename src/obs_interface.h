@@ -6,6 +6,7 @@
 #include <map>
 #include <string>
 #include <optional>
+#include <atomic>
 
 #define AUDIO_INPUT "wasapi_input_capture"
 #define AUDIO_OUTPUT "wasapi_output_capture"
@@ -20,6 +21,7 @@ struct SignalData {
   std::optional<float> value;
   std::optional<std::string> error;
   std::optional<std::string> path; // used by converted signal handler
+  std::optional<long long> videoStartMs; // used by converted signal handler
 };
 
 struct SignalContext {
@@ -144,6 +146,15 @@ class ObsInterface {
     SignalContext* deactivate_ctx;
     SignalContext* converted_ctx;
     static void output_signal_handler(void *data, calldata_t *cd);
+
+    // Saves the clock time at dts 0, updated on every video keyframe. 
+    // It is used to turn the dts of a recording's first keyframe into a real timestamp.
+    static void packet_handler(obs_output_t *output, struct encoder_packet *pkt,
+                               struct encoder_packet_time *pkt_time, void *param);
+    std::atomic<int64_t> dts_origin_ns{0};
+
+    // Epoch ms of the first frame of the recording just converted.
+    std::optional<long long> get_video_start();
 
     void list_encoders(obs_encoder_type type = OBS_ENCODER_VIDEO);
     void list_source_types();

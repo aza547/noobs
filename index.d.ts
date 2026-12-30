@@ -142,6 +142,7 @@ export type Signal = {
   value?: number; // Currently only used for volmeters.
   error?: string; // Error message, if any.
   path?: string; // Converted signal specifies the path.
+  videoStartMs?: number; // Converted signal: epoch ms of the video's first frame.
 };
 
 export type SceneItemPosition = {
