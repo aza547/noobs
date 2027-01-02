@@ -26,7 +26,9 @@ jobs:
           test -n "$commit"
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/cache@v4
+      # Building OBS is slow, so only do it when the OBS commit, bundle script or signed files change.
+      # Bump the v1 if changing how OBS is built below.
+      - uses: actions/cache/restore@v4
         id: cache
         with:
           path: |
@@ -34,7 +36,7 @@ jobs:
             bin/obs-plugins/win64
             bin/data/obs-plugins/win-capture/*.dll
             bin/data/obs-plugins/win-capture/*.exe
-          key: obs-win64-${{ steps.obs.outputs.commit }}-${{ hashFiles('scripts/bundle-win64.js', '.github/workflows/build.yml') }}
+          key: obs-win64-v1-${{ steps.obs.outputs.commit }}-${{ hashFiles('scripts/bundle-win64.js', 'obs-signed/**') }}
 
       - uses: actions/checkout@v4
         if: steps.cache.outputs.cache-hit != 'true'
@@ -72,6 +74,17 @@ jobs:
 
       - run: node scripts/bundle-win64.js obs-studio
         if: steps.cache.outputs.cache-hit != 'true'
+
+      # Save now rather than at the end, so it's kept if a later step fails.
+      - uses: actions/cache/save@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            bin/native/win64
+            bin/obs-plugins/win64
+            bin/data/obs-plugins/win-capture/*.dll
+            bin/data/obs-plugins/win-capture/*.exe
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
       - run: npm install
       - run: npm run build

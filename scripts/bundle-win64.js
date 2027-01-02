@@ -2,17 +2,7 @@
 //
 //   node scripts/bundle-win64.js <path to a built warcraft-recorder-obs-studio>
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
-const crypto = require('crypto');
-const { execFileSync } = require('child_process');
-
-// Game capture injects into the game, so those binaries have to be the ones
-// signed by OBS. libobs refuses to load plugins built for a newer minor version,
-// so this can't be newer than the version of OBS we build.
-const OFFICIAL_VERSION = '33.0.3';
-const OFFICIAL_SHA256 = '18a68c325adbda6f6082d5281021a8d1e35a6432842800618e8690b71925c107';
-const OFFICIAL_URL = `https://github.com/obsproject/obs-studio/releases/download/${OFFICIAL_VERSION}/OBS-Studio-${OFFICIAL_VERSION}-Windows-x64.zip`;
 
 const BINARIES = [
   'obs.dll',
@@ -42,7 +32,7 @@ const DEPS = [
   'ffprobe.exe',
 ];
 
-// win-capture is missing as it comes from the official release.
+// win-capture is missing as it comes from obs-signed.
 const PLUGINS = [
   'image-source',
   'obs-ffmpeg',
@@ -53,28 +43,23 @@ const PLUGINS = [
   'win-wasapi',
 ];
 
+// Injected into the game, or used to do so.
+const CAPTURE_HELPERS = [
+  'graphics-hook32.dll',
+  'graphics-hook64.dll',
+  'inject-helper32.exe',
+  'inject-helper64.exe',
+  'get-graphics-offsets32.exe',
+  'get-graphics-offsets64.exe',
+];
+
 const root = path.resolve(__dirname, '..');
+const signedSrc = path.join(root, 'obs-signed');
 const binDst = path.join(root, 'bin', 'native', 'win64');
 const pluginDst = path.join(root, 'bin', 'obs-plugins', 'win64');
 const captureDataDst = path.join(root, 'bin', 'data', 'obs-plugins', 'win-capture');
 
-async function downloadOfficial(tmp) {
-  console.log(`Downloading OBS ${OFFICIAL_VERSION}`);
-  const response = await fetch(OFFICIAL_URL);
-  if (!response.ok) throw new Error(`Download failed: ${response.status} ${OFFICIAL_URL}`);
-
-  const zip = Buffer.from(await response.arrayBuffer());
-  const hash = crypto.createHash('sha256').update(zip).digest('hex');
-  if (hash !== OFFICIAL_SHA256) throw new Error(`Unexpected hash for ${OFFICIAL_URL}: ${hash}`);
-
-  fs.writeFileSync(path.join(tmp, 'obs.zip'), zip);
-  // Use the tar that comes with Windows, the one from Git can't read zip files.
-  const tar = path.join(process.env.SystemRoot, 'System32', 'tar.exe');
-  execFileSync(tar, ['-xf', 'obs.zip', 'core/win-capture/*'], { cwd: tmp });
-  return path.join(tmp, 'core', 'win-capture');
-}
-
-async function main() {
+function main() {
   if (!process.argv[2]) throw new Error('Usage: node scripts/bundle-win64.js <obs-studio path>');
 
   const obs = path.resolve(process.argv[2]);
@@ -101,23 +86,14 @@ async function main() {
     fs.copyFileSync(path.join(rundir, 'core', plugin, `${plugin}.dll`), path.join(pluginDst, `${plugin}.dll`));
   }
 
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'noobs-'));
-  try {
-    const capture = await downloadOfficial(tmp);
-    fs.copyFileSync(path.join(capture, 'win-capture.dll'), path.join(pluginDst, 'win-capture.dll'));
+  // Game capture, signed by OBS. See obs-signed/README.md.
+  fs.copyFileSync(path.join(signedSrc, 'win-capture.dll'), path.join(pluginDst, 'win-capture.dll'));
 
-    // The rest of the data is text, so is checked in.
-    fs.readdirSync(path.join(capture, 'data'))
-      .filter((file) => /\.(dll|exe)$/.test(file))
-      .forEach((file) => fs.copyFileSync(path.join(capture, 'data', file), path.join(captureDataDst, file)));
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
+  for (const file of CAPTURE_HELPERS) {
+    fs.copyFileSync(path.join(signedSrc, file), path.join(captureDataDst, file));
   }
 
   console.log('Done');
 }
 
-main().catch((error) => {
-  console.error(error.message);
-  process.exit(1);
-});
+main();

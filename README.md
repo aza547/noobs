@@ -103,8 +103,8 @@ npm install                                                  # install deps
 npm run build                                                # compile it
 ```
 
-The OBS binaries aren't committed. The game capture ones are downloaded from the official OBS release, as they
-have to be signed by OBS. See `scripts/bundle-win64.js`.
+The OBS binaries aren't committed, except for the game capture ones. Those come from an official OBS release as
+they need to be signed by OBS, see [obs-signed](obs-signed/README.md).
 
 ### Linux
 
