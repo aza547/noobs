@@ -1,4 +1,4 @@
-# Builds the binaries in bin/native/linux and bin/obs-plugins/linux, see README.md.
+# Builds the binaries in prebuilt/linux, see README.md.
 FROM scratch AS x264-src
 ADD https://github.com/aza547/x264.git#e32105208c43cfe447748eabe87c2810c83228c8 /x264
 
@@ -102,13 +102,13 @@ RUN cd obs-pipewire-audio-capture \
 
 
 FROM obs AS bundle
-RUN mkdir -p /out/bin/native/linux /out/bin/obs-plugins/linux
+RUN mkdir -p /out/prebuilt/linux/bin /out/prebuilt/linux/obs-plugins
 
 WORKDIR /usr/lib/x86_64-linux-gnu
 RUN cp -L \
     libbz2.so.1.0 \
     libspeexdsp.so.1 \
-    /out/bin/native/linux/
+    /out/prebuilt/linux/bin/
 
 WORKDIR /usr/local
 RUN cp -L \
@@ -122,7 +122,7 @@ RUN cp -L \
     lib/libswresample.so.7 \
     lib/libswscale.so.10 \
     lib/libx264.so.165 \
-    /out/bin/native/linux/
+    /out/prebuilt/linux/bin/
 
 WORKDIR /obs/usr
 RUN cp -P \
@@ -134,9 +134,9 @@ RUN cp -P \
     lib/libobs-frontend-api.so \
     lib/libobs-frontend-api.so.0 \
     lib/libobs-frontend-api.so.30 \
-    /out/bin/native/linux/
+    /out/prebuilt/linux/bin/
 # noobs loads libobs-opengl.so by name, and npm pack drops symlinks.
-RUN cp -L lib/libobs-opengl.so /out/bin/native/linux/
+RUN cp -L lib/libobs-opengl.so /out/prebuilt/linux/bin/
 
 WORKDIR /obs/usr/lib/obs-modules/core
 RUN cp \
@@ -149,7 +149,7 @@ RUN cp \
     obs-qsv11.so \
     obs-x264.so \
     /src/obs-pipewire-audio-capture/build/linux-pipewire-audio.so \
-    /out/bin/obs-plugins/linux/
+    /out/prebuilt/linux/obs-plugins/
 
 COPY scripts/isolate_sonames.py /tmp/
 RUN python3 /tmp/isolate_sonames.py /out

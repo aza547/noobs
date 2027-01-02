@@ -19,7 +19,7 @@ injecting a DLL into the game. Anti-cheat and antivirus software may block or fl
 | `get-graphics-offsets32.exe` | Finds the graphics functions to hook, 32-bit. |
 | `get-graphics-offsets64.exe` | Finds the graphics functions to hook, 64-bit. |
 
-`scripts/bundle-win64.js` copies them into `bin/`, and `dist.js` copies them from there into `dist/`.
+`scripts/dist.js` copies them into `dist/`.
 
 ## Updating
 
@@ -33,11 +33,11 @@ Do this when moving our fork to a new version of OBS.
 3. Replace all 7 files together, as they have to match each other. `win-capture.dll` is in `core/win-capture` in
    the zip, and the rest are in `core/win-capture/data`.
 4. Copy the other files in `core/win-capture/data`, except for the `.pdb` files, over
-   `bin/data/obs-plugins/win-capture`.
+   `deps/obs/data/obs-plugins/win-capture`.
 5. Check the signatures in PowerShell. Every file should be `Valid` and signed by `OBS Project`:
 
    ```powershell
-   Get-ChildItem obs-signed\* -Include *.dll, *.exe | Get-AuthenticodeSignature |
+   Get-ChildItem deps\obs\signed\* -Include *.dll, *.exe | Get-AuthenticodeSignature |
      Format-Table Status, { $_.SignerCertificate.GetNameInfo('SimpleName', $false) }, { Split-Path $_.Path -Leaf }
    ```
 

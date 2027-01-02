@@ -12,8 +12,8 @@ jobs:
     # Has the Visual Studio version used by the OBS preset.
     runs-on: windows-2025-vs2026
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
 
@@ -26,19 +26,15 @@ jobs:
           test -n "$commit"
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
 
-      # Building OBS is slow, so only do it when the OBS commit, bundle script or signed files change.
-      # Bump the v1 if changing how OBS is built below.
-      - uses: actions/cache/restore@v4
+      # Building OBS is slow, so only do it when the OBS commit or bundle script changes.
+      # Bump the v2 if changing how OBS is built below.
+      - uses: actions/cache/restore@v6
         id: cache
         with:
-          path: |
-            bin/native/win64
-            bin/obs-plugins/win64
-            bin/data/obs-plugins/win-capture/*.dll
-            bin/data/obs-plugins/win-capture/*.exe
-          key: obs-win64-v1-${{ steps.obs.outputs.commit }}-${{ hashFiles('scripts/bundle-win64.js', 'obs-signed/**') }}
+          path: prebuilt/win64
+          key: obs-win64-v2-${{ steps.obs.outputs.commit }}-${{ hashFiles('scripts/bundle-win64.js') }}
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.cache.outputs.cache-hit != 'true'
         with:
           repository: aza547/warcraft-recorder-obs-studio
@@ -76,33 +72,29 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
 
       # Save now rather than at the end, so it's kept if a later step fails.
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: steps.cache.outputs.cache-hit != 'true'
         with:
-          path: |
-            bin/native/win64
-            bin/obs-plugins/win64
-            bin/data/obs-plugins/win-capture/*.dll
-            bin/data/obs-plugins/win-capture/*.exe
+          path: prebuilt/win64
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
       - run: npm install
       - run: npm run build
       - run: npm run test-errors
       - run: npm run test-preview
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-windows
           path: dist/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: obs-lib
-          path: bin/native/win64/obs.lib
+          path: prebuilt/win64/bin/obs.lib
 
   build-linux:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v7
         with:
@@ -111,13 +103,13 @@ jobs:
           outputs: .
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
       - run: sudo apt-get update && sudo apt-get install -y libx11-dev libxext-dev
       - run: npm install
       - run: npm run build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-linux
           path: dist/
@@ -126,24 +118,24 @@ jobs:
     needs: [build-windows, build-linux]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Download both platform dists
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dist-windows
           path: dist-windows
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dist-linux
           path: dist-linux
 
       # Needed to rebuild noobs on Windows.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: obs-lib
-          path: bin/native/win64
+          path: prebuilt/win64/bin
 
       # Merge: start with windows dist, add linux dist
       - run: |
@@ -151,13 +143,13 @@ jobs:
           cp -r dist-windows/* dist/
           cp -r dist-linux/* dist/
           chmod +x dist/bin/linux/{ffmpeg,ffprobe,obs-ffmpeg-mux,obs-nvenc-test}
-          install -D dist/bin/linux/libobs.so.30 bin/native/linux/libobs.so.30
+          install -D dist/bin/linux/libobs.so.30 prebuilt/linux/bin/libobs.so.30
 
       # Create the publish-ready tarball
       - run: npm pack
 
       # Upload the tarball
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: noobs-publish-ready
           path: noobs-*.tgz

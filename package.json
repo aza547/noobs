@@ -8,7 +8,7 @@
     "node": ">=14.0.0"
   },
   "scripts": {
-    "build": "node-gyp rebuild && node dist.js",
+    "build": "node-gyp rebuild && node scripts/dist.js",
     "test-errors": "ts-node --project test/tsconfig.json test/errors.ts",
     "test-preview": "ts-node --project test/tsconfig.json test/preview.ts",
     "configure-cursor-anysphere": "node-gyp configure -- -f compile_commands_json && copy build\\Release\\compile_commands.json src\\compile_commands.json"
@@ -17,10 +17,10 @@
     "index.js",
     "index.d.ts",
     "binding.gyp",
-    "bin/native/win64/obs.lib",
-    "bin/native/linux/libobs.so*",
+    "prebuilt/win64/bin/obs.lib",
+    "prebuilt/linux/bin/libobs.so*",
     "src/**/*",
-    "include/**/*",
+    "deps/obs/include/**/*",
     "dist/**/*"
   ],
   "author": "Warcraft Recorder LTD",

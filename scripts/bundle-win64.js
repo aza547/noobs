@@ -1,4 +1,4 @@
-// Collects the Windows binaries noobs needs into bin/, see README.md.
+// Collects the Windows binaries noobs needs into prebuilt/win64, see README.md.
 //
 //   node scripts/bundle-win64.js <path to a built warcraft-recorder-obs-studio>
 const fs = require('fs');
@@ -32,7 +32,7 @@ const DEPS = [
   'ffprobe.exe',
 ];
 
-// win-capture is missing as it comes from obs-signed.
+// win-capture is missing as we use the one signed by OBS, see deps/obs/signed.
 const PLUGINS = [
   'image-source',
   'obs-ffmpeg',
@@ -43,21 +43,9 @@ const PLUGINS = [
   'win-wasapi',
 ];
 
-// Injected into the game, or used to do so.
-const CAPTURE_HELPERS = [
-  'graphics-hook32.dll',
-  'graphics-hook64.dll',
-  'inject-helper32.exe',
-  'inject-helper64.exe',
-  'get-graphics-offsets32.exe',
-  'get-graphics-offsets64.exe',
-];
-
 const root = path.resolve(__dirname, '..');
-const signedSrc = path.join(root, 'obs-signed');
-const binDst = path.join(root, 'bin', 'native', 'win64');
-const pluginDst = path.join(root, 'bin', 'obs-plugins', 'win64');
-const captureDataDst = path.join(root, 'bin', 'data', 'obs-plugins', 'win-capture');
+const binDst = path.join(root, 'prebuilt', 'win64', 'bin');
+const pluginDst = path.join(root, 'prebuilt', 'win64', 'obs-plugins');
 
 function main() {
   if (!process.argv[2]) throw new Error('Usage: node scripts/bundle-win64.js <obs-studio path>');
@@ -84,13 +72,6 @@ function main() {
 
   for (const plugin of PLUGINS) {
     fs.copyFileSync(path.join(rundir, 'core', plugin, `${plugin}.dll`), path.join(pluginDst, `${plugin}.dll`));
-  }
-
-  // Game capture, signed by OBS. See obs-signed/README.md.
-  fs.copyFileSync(path.join(signedSrc, 'win-capture.dll'), path.join(pluginDst, 'win-capture.dll'));
-
-  for (const file of CAPTURE_HELPERS) {
-    fs.copyFileSync(path.join(signedSrc, file), path.join(captureDataDst, file));
   }
 
   console.log('Done');

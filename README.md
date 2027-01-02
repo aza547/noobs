@@ -85,6 +85,21 @@ TODO
 - A C++ compiler (Visual Studio Build Tools on Windows, Xcode on macOS, GCC on Linux) ??
 - Node-gyp ??
 
+## Repository Layout
+
+| Path | Contents |
+| --- | --- |
+| `src/` | The native addon. |
+| `index.js`, `index.d.ts` | The package entry point and its types. |
+| `deps/obs/include/` | libobs headers, copied from our OBS fork. |
+| `deps/obs/data/` | Effects and plugin data, copied from our OBS fork. |
+| `deps/obs/signed/` | Game capture binaries from the official OBS release. |
+| `scripts/` | Build scripts. |
+| `linux/` | Dockerfile that builds the Linux binaries. |
+| `test/` | Test scripts. Most need a real desktop, so only `errors.ts` and `preview.ts` run in the CI. |
+| `prebuilt/` | Built OBS and FFmpeg binaries, not committed. |
+| `dist/` | What gets published, not committed. Created by `npm run build`. |
+
 ## Building from Source
 
 ### Windows
@@ -98,13 +113,13 @@ cmake --preset windows-x64
 cmake --build --preset windows-x64
 
 # In noobs
-node scripts/bundle-win64.js ../warcraft-recorder-obs-studio # copy OBS into bin/
+node scripts/bundle-win64.js ../warcraft-recorder-obs-studio # copy OBS into prebuilt/
 npm install                                                  # install deps
 npm run build                                                # compile it
 ```
 
 The OBS binaries aren't committed, except for the game capture ones. Those come from an official OBS release as
-they need to be signed by OBS, see [obs-signed](obs-signed/README.md).
+they need to be signed by OBS, see [deps/obs/signed](deps/obs/signed/README.md).
 
 ### Linux
 
@@ -117,7 +132,7 @@ sudo pacman -S libx11 libxext
 # Fedora/Bazzite
 sudo dnf install libX11-devel libXext-devel
 
-podman build -f linux/Dockerfile --output . .   # build OBS and FFmpeg into bin/
+podman build -f linux/Dockerfile --output . .   # build OBS and FFmpeg into prebuilt/
 npm install                                     # install deps
 npm run build                                   # compile it
 ```

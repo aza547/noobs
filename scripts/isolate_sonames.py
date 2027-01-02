@@ -24,8 +24,8 @@ ISOLATED = [
     "libx264.so.165",
 ]
 
-BIN = Path("bin/native/linux")
-PLUGINS = Path("bin/obs-plugins/linux")
+BIN = Path("prebuilt/linux/bin")
+PLUGINS = Path("prebuilt/linux/obs-plugins")
 BIN_RPATH = "$ORIGIN"
 PLUGIN_RPATH = "$ORIGIN/../../bin/linux"
 
