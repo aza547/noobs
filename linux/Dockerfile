@@ -1,6 +1,6 @@
 # Builds the binaries in bin/native/linux and bin/obs-plugins/linux, see README.md.
 FROM scratch AS x264-src
-ADD https://github.com/sepdotgg/x264.git#e32105208c43cfe447748eabe87c2810c83228c8 /x264
+ADD https://github.com/aza547/x264.git#e32105208c43cfe447748eabe87c2810c83228c8 /x264
 
 FROM scratch AS mbedtls-src
 ADD https://github.com/Mbed-TLS/mbedtls.git#v3.6.8 /mbedtls
@@ -13,10 +13,10 @@ FROM scratch AS nv-codec-headers-src
 ADD https://github.com/FFmpeg/nv-codec-headers.git#n13.0.19.0 /nv-codec-headers
 
 FROM scratch AS ffmpeg-src
-ADD https://github.com/sepdotgg/FFmpeg.git#ec742e7e12bf657b08a73be2593eff975ca0833f /FFmpeg
+ADD https://github.com/aza547/FFmpeg.git#ec742e7e12bf657b08a73be2593eff975ca0833f /FFmpeg
 
 FROM scratch AS obs-src
-ADD https://github.com/sepdotgg/obs-studio.git#1ffac713f68b7772067ad216d0d799f6066f59ac /obs-studio
+ADD https://github.com/aza547/warcraft-recorder-obs-studio.git#cce828d66f6d09208ba35f6cd40913f09f7778e7 /obs-studio
 
 FROM scratch AS obs-pipewire-audio-capture-src
 ADD https://github.com/dimtpap/obs-pipewire-audio-capture.git#1.2.1 /obs-pipewire-audio-capture
@@ -81,15 +81,17 @@ RUN cd FFmpeg \
 FROM ffmpeg AS obs
 COPY --from=obs-src /obs-studio obs-studio
 # OBS checks that the browser and websocket submodules exist, even when they're not built.
+# frontend-tools needs Qt and has no option to disable it, so blank it out.
 RUN cd obs-studio \
     && mkdir -p plugins/obs-browser plugins/obs-websocket \
     && touch plugins/obs-browser/CMakeLists.txt plugins/obs-websocket/CMakeLists.txt \
+    && echo > plugins/frontend-tools/CMakeLists.txt \
     && LDFLAGS=-static-libstdc++ cmake -B build -G Ninja -Wno-dev \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib \
         -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF -DOBS_VERSION_OVERRIDE=32.0.2 \
         -DENABLE_FRONTEND=OFF -DENABLE_SCRIPTING=OFF -DENABLE_AJA=OFF -DENABLE_ALSA=OFF \
         -DENABLE_DECKLINK=OFF -DENABLE_FREETYPE=OFF -DENABLE_NEW_MPEGTS_OUTPUT=OFF \
-        -DENABLE_V4L2=OFF -DENABLE_VLC=OFF -DENABLE_VST=OFF -DENABLE_WEBRTC=OFF \
+        -DENABLE_V4L2=OFF -DENABLE_VLC=OFF -DENABLE_VST=OFF -DENABLE_VST3=OFF -DENABLE_WEBRTC=OFF \
         -DENABLE_WEBSOCKET=OFF \
     && cmake --build build && DESTDIR=/obs cmake --install build --strip
 
@@ -136,7 +138,7 @@ RUN cp -P \
 # noobs loads libobs-opengl.so by name, and npm pack drops symlinks.
 RUN cp -L lib/libobs-opengl.so /out/bin/native/linux/
 
-WORKDIR /obs/usr/lib/obs-plugins
+WORKDIR /obs/usr/lib/obs-modules/core
 RUN cp \
     image-source.so \
     linux-pipewire.so \
