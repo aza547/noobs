@@ -102,6 +102,25 @@ TODO
 
 ## Building from Source
 
+### Quick start
+
+To work on noobs without building OBS, download the OBS binaries that the CI built. This needs the
+[GitHub CLI](https://cli.github.com), logged in with `gh auth login`.
+
+```bash
+npm run fetch-prebuilt-deps  # download OBS and FFmpeg into prebuilt/
+npm install                  # install deps
+```
+
+That only needs doing once. Then to test a change:
+
+```bash
+npm run build           # compile it
+node test/buffered.js   # or any other script in test/
+```
+
+To change OBS itself, build it as below instead.
+
 ### Windows
 
 Requires Visual Studio 2026 with the v143 (14.44) toolset, and a checkout of
