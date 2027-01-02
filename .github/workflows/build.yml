@@ -44,6 +44,19 @@ jobs:
           path: obs-studio
           submodules: recursive
 
+      # The runner only has ATL for the latest toolset, OBS uses 14.44. Copied from the OBS CI.
+      - name: Install MSVC 14.44 ATL
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+          $vsPath = & "$installer\vswhere.exe" -latest -property installationPath
+          $argList = "modify --installPath `"$vsPath`" --add Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL --quiet --norestart --nocache"
+          $process = Start-Process -FilePath "$installer\vs_installer.exe" -ArgumentList $argList -Wait -PassThru
+          if (-not (Test-Path "$vsPath\VC\Tools\MSVC\14.44*\atlmfc\include\atlbase.h")) {
+            throw "ATL not installed, installer exited with $($process.ExitCode)"
+          }
+
       # OBS gets its version from the git tag, which we don't have.
       - name: Build OBS
         if: steps.cache.outputs.cache-hit != 'true'
