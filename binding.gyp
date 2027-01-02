@@ -10,14 +10,27 @@
         ],
         'include_dirs': [
             "<!@(node -p \"require('node-addon-api').include\")",
-            "include"
-        ],
-        'libraries': [
-            "../bin/64bit/obs.lib",
+            "deps/obs/include"
         ],
         'dependencies': [
             "<!(node -p \"require('node-addon-api').gyp\")"
         ],
         'defines': [ 'NAPI_DISABLE_CPP_EXCEPTIONS' ],
+        'conditions': [
+            ['OS=="win"', {
+                'libraries': [
+                    "../prebuilt/win64/bin/obs.lib",
+                ],
+            }],
+            ['OS=="linux"', {
+                'libraries': [
+                    "-L<(module_root_dir)/prebuilt/linux/bin",
+                    "-l:libobs.so.30",
+                ],
+                'ldflags': [
+                    "-Wl,-rpath,'$$ORIGIN/bin/linux'",
+                ],
+            }],
+        ],
     }]
 }

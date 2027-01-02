@@ -1,6 +1,6 @@
 {
   "name": "noobs",
-  "version": "0.0.210",
+  "version": "0.1.0",
   "description": "A native Node.js addon with libobs bindings for Warcraft Recorder.",
   "main": "index.js",
   "types": "index.d.ts",
@@ -8,7 +8,8 @@
     "node": ">=14.0.0"
   },
   "scripts": {
-    "build": "node-gyp rebuild && node dist.js",
+    "build": "node-gyp rebuild && node scripts/dist.js",
+    "fetch-prebuilt-deps": "node scripts/fetch-prebuilt-deps.js",
     "test-errors": "ts-node --project test/tsconfig.json test/errors.ts",
     "test-preview": "ts-node --project test/tsconfig.json test/preview.ts",
     "configure-cursor-anysphere": "node-gyp configure -- -f compile_commands_json && copy build\\Release\\compile_commands.json src\\compile_commands.json"
@@ -17,16 +18,17 @@
     "index.js",
     "index.d.ts",
     "binding.gyp",
-    "bin/64bit/obs.lib",
+    "prebuilt/win64/bin/obs.lib",
+    "prebuilt/linux/bin/libobs.so*",
     "src/**/*",
-    "include/**/*",
+    "deps/obs/include/**/*",
     "dist/**/*"
   ],
   "author": "Warcraft Recorder LTD",
   "license": "LGPL-2.0",
   "devDependencies": {
     "@types/node": "^24.13.3",
-    "node-gyp": "^11.2.0",
+    "node-gyp": "^12.1.0",
     "ts-node": "^10.9.2"
   },
   "dependencies": {

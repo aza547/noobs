@@ -2,10 +2,12 @@ build/
 node_modules/
 recordings/
 dist/
+out/
 logs/
 noobs-*.tgz
 src/.cache
 src/compile_commands.json
-bin/win32-x64-116
-win-capture/
+prebuilt/
+/win-capture/
+.clangd
 .npmrc

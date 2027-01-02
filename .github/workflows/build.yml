@@ -1,0 +1,174 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    # Has the Visual Studio version used by the OBS preset.
+    runs-on: windows-2025-vs2026
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+
+      # Build the same OBS commit as Linux does.
+      - name: Get OBS commit
+        id: obs
+        shell: bash
+        run: |
+          commit=$(sed -nE 's|.*/warcraft-recorder-obs-studio\.git#([0-9a-f]{40}).*|\1|p' linux/Dockerfile)
+          test -n "$commit"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      # Building OBS is slow, so only do it when the OBS commit or bundle script changes.
+      # Bump the v2 if changing how OBS is built below.
+      - uses: actions/cache/restore@v6
+        id: cache
+        with:
+          path: prebuilt/win64
+          key: obs-win64-v2-${{ steps.obs.outputs.commit }}-${{ hashFiles('scripts/bundle-win64.js') }}
+
+      - uses: actions/checkout@v7
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          repository: aza547/warcraft-recorder-obs-studio
+          ref: ${{ steps.obs.outputs.commit }}
+          path: obs-studio
+          submodules: recursive
+
+      # The runner only has ATL for the latest toolset, OBS uses 14.44. Copied from the OBS CI.
+      - name: Install MSVC 14.44 ATL
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+          $vsPath = & "$installer\vswhere.exe" -latest -property installationPath
+          $argList = "modify --installPath `"$vsPath`" --add Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL --quiet --norestart --nocache"
+          $process = Start-Process -FilePath "$installer\vs_installer.exe" -ArgumentList $argList -Wait -PassThru
+          if (-not (Test-Path "$vsPath\VC\Tools\MSVC\14.44*\atlmfc\include\atlbase.h")) {
+            throw "ATL not installed, installer exited with $($process.ExitCode)"
+          }
+
+      # OBS gets its version from the git tag, which we don't have.
+      - name: Build OBS
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: obs-studio
+        shell: bash
+        run: |
+          git tag 33.0.1
+          cmake --preset windows-x64 \
+            -DENABLE_FRONTEND=OFF -DENABLE_SCRIPTING=OFF -DENABLE_BROWSER=OFF -DENABLE_WEBSOCKET=OFF \
+            -DENABLE_WEBRTC=OFF -DENABLE_VST=OFF -DENABLE_VST3=OFF -DENABLE_VLC=OFF \
+            -DENABLE_AJA=OFF -DENABLE_DECKLINK=OFF
+          cmake --build --preset windows-x64 --parallel
+
+      - run: node scripts/bundle-win64.js obs-studio
+        if: steps.cache.outputs.cache-hit != 'true'
+
+      # Save now rather than at the end, so it's kept if a later step fails.
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: prebuilt/win64
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - run: npm install
+      - run: npm run build
+      - run: npm run test-errors
+      - run: npm run test-preview
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-windows
+          path: dist/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: obs-lib
+          path: prebuilt/win64/bin/obs.lib
+
+  build-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: linux/Dockerfile
+          outputs: .
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - run: sudo apt-get update && sudo apt-get install -y libx11-dev libxext-dev
+      - run: npm install
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-linux
+          path: dist/
+
+  package:
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Download both platform dists
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist-windows
+          path: dist-windows
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist-linux
+          path: dist-linux
+
+      # Needed to rebuild noobs on Windows.
+      - uses: actions/download-artifact@v8
+        with:
+          name: obs-lib
+          path: prebuilt/win64/bin
+
+      # Merge: start with windows dist, add linux dist
+      - run: |
+          mkdir -p dist
+          cp -r dist-windows/* dist/
+          cp -r dist-linux/* dist/
+          chmod +x dist/bin/linux/{ffmpeg,ffprobe,obs-ffmpeg-mux,obs-nvenc-test}
+          install -D dist/bin/linux/libobs.so.30 prebuilt/linux/bin/libobs.so.30
+
+      # Create the publish-ready tarball
+      - run: npm pack
+
+      # Upload the tarball
+      - uses: actions/upload-artifact@v7
+        with:
+          name: noobs-publish-ready
+          path: noobs-*.tgz
+
+  # Publishes version tags to npm, see Publishing in README.md.
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # npm uses this to check that it's us, so there is no token to store.
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # Needs npm 11.5.1 or later.
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v8
+        with:
+          name: noobs-publish-ready
+      # Fails if the tag doesn't match the version in package.json.
+      - run: npm publish "./noobs-${GITHUB_REF_NAME#v}.tgz"
