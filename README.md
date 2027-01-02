@@ -141,12 +141,20 @@ The OBS and FFmpeg binaries aren't committed. The first build is slow, but later
 
 ### Publishing
 
-```bash
-npm version patch # version bump
-npm pack          # build tgz locally
+The CI publishes to npm when a version tag is pushed. From an up to date `main`:
 
-npm login
-npm publish       # publish to npm
+```bash
+npm version patch       # bump the version, commit it and tag it
+git push --follow-tags  # build and publish
+```
+
+Don't run `npm publish` locally, it would only include the platforms in your local `dist/`.
+
+npm trusts `build.yml` in this repository to publish, rather than using a token. That was set up with the following,
+and needs redoing if the workflow or repository is renamed:
+
+```bash
+npx npm@latest trust github noobs --file build.yml --repo aza547/noobs --allow-publish
 ```
 
 ## License

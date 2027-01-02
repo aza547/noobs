@@ -3,6 +3,7 @@ name: build
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -153,3 +154,21 @@ jobs:
         with:
           name: noobs-publish-ready
           path: noobs-*.tgz
+
+  # Publishes version tags to npm, see Publishing in README.md.
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # npm uses this to check that it's us, so there is no token to store.
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # Needs npm 11.5.1 or later.
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v8
+        with:
+          name: noobs-publish-ready
+      # Fails if the tag doesn't match the version in package.json.
+      - run: npm publish "./noobs-${GITHUB_REF_NAME#v}.tgz"
