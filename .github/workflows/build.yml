@@ -9,18 +9,69 @@ on:
 
 jobs:
   build-windows:
-    runs-on: windows-latest
+    # Has the Visual Studio version used by the OBS preset.
+    runs-on: windows-2025-vs2026
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+
+      # Build the same OBS commit as Linux does.
+      - name: Get OBS commit
+        id: obs
+        shell: bash
+        run: |
+          commit=$(sed -nE 's|.*/warcraft-recorder-obs-studio\.git#([0-9a-f]{40}).*|\1|p' linux/Dockerfile)
+          test -n "$commit"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: |
+            bin/native/win64
+            bin/obs-plugins/win64
+            bin/data/obs-plugins/win-capture/*.dll
+            bin/data/obs-plugins/win-capture/*.exe
+          key: obs-win64-${{ steps.obs.outputs.commit }}-${{ hashFiles('scripts/bundle-win64.js', '.github/workflows/build.yml') }}
+
+      - uses: actions/checkout@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          repository: aza547/warcraft-recorder-obs-studio
+          ref: ${{ steps.obs.outputs.commit }}
+          path: obs-studio
+          submodules: recursive
+
+      # OBS gets its version from the git tag, which we don't have.
+      - name: Build OBS
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: obs-studio
+        shell: bash
+        run: |
+          git tag 33.0.1
+          cmake --preset windows-x64 \
+            -DENABLE_FRONTEND=OFF -DENABLE_SCRIPTING=OFF -DENABLE_BROWSER=OFF -DENABLE_WEBSOCKET=OFF \
+            -DENABLE_WEBRTC=OFF -DENABLE_VST=OFF -DENABLE_VST3=OFF -DENABLE_VLC=OFF \
+            -DENABLE_AJA=OFF -DENABLE_DECKLINK=OFF
+          cmake --build --preset windows-x64 --parallel
+
+      - run: node scripts/bundle-win64.js obs-studio
+        if: steps.cache.outputs.cache-hit != 'true'
+
       - run: npm install
       - run: npm run build
+      - run: npm run test-errors
+      - run: npm run test-preview
       - uses: actions/upload-artifact@v4
         with:
           name: dist-windows
           path: dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obs-lib
+          path: bin/native/win64/obs.lib
 
   build-linux:
     runs-on: ubuntu-24.04
@@ -61,6 +112,12 @@ jobs:
         with:
           name: dist-linux
           path: dist-linux
+
+      # Needed to rebuild noobs on Windows.
+      - uses: actions/download-artifact@v4
+        with:
+          name: obs-lib
+          path: bin/native/win64
 
       # Merge: start with windows dist, add linux dist
       - run: |

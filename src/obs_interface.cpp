@@ -212,6 +212,13 @@ void ObsInterface::init_obs(const std::string& distPath) {
 
 #ifdef _WIN32
     std::string pluginPath = basePath + "obs-plugins/win64/";
+
+    // libobs doesn't search the PATH when loading DLLs, so tell it where ours are.
+    auto binPath = std::filesystem::absolute(std::filesystem::u8path(basePath + "bin/win64")).make_preferred();
+
+    if (!AddDllDirectory(binPath.c_str())) {
+      blog(LOG_ERROR, "Failed to add DLL directory: %lu", GetLastError());
+    }
 #elif defined(__linux__)
     std::string pluginPath = basePath + "obs-plugins/linux/";
 #else

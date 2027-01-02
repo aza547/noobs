@@ -89,10 +89,22 @@ TODO
 
 ### Windows
 
+Requires Visual Studio 2026 with the v143 (14.44) toolset, and a checkout of
+[warcraft-recorder-obs-studio](https://github.com/aza547/warcraft-recorder-obs-studio).
+
 ```bash
-npm install       # install deps
-npm run build     # compile it
+# In warcraft-recorder-obs-studio
+cmake --preset windows-x64
+cmake --build --preset windows-x64
+
+# In noobs
+node scripts/bundle-win64.js ../warcraft-recorder-obs-studio # copy OBS into bin/
+npm install                                                  # install deps
+npm run build                                                # compile it
 ```
+
+The OBS binaries aren't committed. The game capture ones are downloaded from the official OBS release, as they
+have to be signed by OBS. See `scripts/bundle-win64.js`.
 
 ### Linux
 

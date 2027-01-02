@@ -9,8 +9,10 @@ src/.cache
 src/compile_commands.json
 bin/win32-x64-116
 bin/linux-x64-*
-bin/native/linux/
-bin/obs-plugins/linux/
+bin/native/
+bin/obs-plugins/
+bin/data/**/*.dll
+bin/data/**/*.exe
 win-capture/
 .clangd
 .npmrc
